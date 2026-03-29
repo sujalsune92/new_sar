@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from io import BytesIO
 import json
+import os
 import re
 from typing import Any
 from uuid import uuid4
@@ -14,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from jose import JWTError, jwt
 from pydantic import BaseModel
+from prometheus_fastapi_instrumentator import Instrumentator
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -56,17 +58,29 @@ from .schemas import AlertPayload, ReplayResponse, ReviewRequest, RegulationUplo
 
 app = FastAPI(title="SAR Narrative Generator API", version="2.0.0")
 
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOW_ORIGINS",
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:3000"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+# Must be registered during app construction, not in startup hook.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
 service = SarRagService()
 
-JWT_SECRET_KEY = "sar-narrative-secret"
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "sar-narrative-secret")
 JWT_ALGORITHM  = "HS256"
 USERS = {
     "analyst": {"password": "password123", "role": "analyst"},

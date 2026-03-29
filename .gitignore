@@ -1,1 +1,17 @@
 rag_pipeline/vector_db/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.coverage
+coverage.xml
+htmlcov/
+monitoring/grafana/provisioning/datasources/.keep
+.deploy_*_previous_tag
+.deploy_*_previous_tag.bak

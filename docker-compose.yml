@@ -1,0 +1,164 @@
+# Local DevOps stack:
+# - frontend (Nginx static UI + API reverse proxy)
+# - backend (FastAPI)
+# - postgres (application database)
+# - optional ollama (local model runtime)
+# - prometheus + grafana + loki + promtail + cadvisor (observability)
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: sar-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-sar_audit}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-sar_audit}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sar-net
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: sar-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override local DB URL so container uses postgres service over Docker network.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-sar_audit}
+      CORS_ALLOW_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+      OLLAMA_HOST: http://ollama:11434
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persist vector DB snapshots and make repo data available.
+      - ./vector_db:/app/vector_db
+      - ./rag_pipeline/vector_db:/app/rag_pipeline/vector_db
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sar-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: sar-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    networks:
+      - sar-net
+
+  # Optional local model runtime. Enable with:
+  # docker compose --profile ai-local up -d
+  ollama:
+    image: ollama/ollama:0.5.11
+    container_name: sar-ollama
+    restart: unless-stopped
+    profiles: ["ai-local"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - sar-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: sar-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - sar-net
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: sar-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - sar-net
+
+  loki:
+    image: grafana/loki:3.1.1
+    container_name: sar-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+    ports:
+      - "3100:3100"
+    networks:
+      - sar-net
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    container_name: sar-promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - loki
+    networks:
+      - sar-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: sar-cadvisor
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - sar-net
+
+networks:
+  sar-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  grafana_data:
+  ollama_data:

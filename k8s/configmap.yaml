@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sar-config
+  namespace: sar
+data:
+  # Non-sensitive runtime settings.
+  CHROMA_DB_PATH: /app/rag_pipeline/vector_db
+  OLLAMA_MODEL: mistral:7b
+  OLLAMA_HOST: http://ollama.sar.svc.cluster.local:11434
+  CORS_ALLOW_ORIGINS: https://sar.example.com
+  POSTGRES_DB: sar_audit
+  POSTGRES_USER: postgres

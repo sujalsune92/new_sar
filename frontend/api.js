@@ -1,4 +1,5 @@
-const API_BASE = "http://localhost:8000";
+// Defaults to relative /api so Nginx can reverse proxy in Docker/Kubernetes.
+const API_BASE = window.__API_BASE__ || "/api";
 
 function getToken() {
   return sessionStorage.getItem("jwt_token") || "";
@@ -94,7 +95,7 @@ async function apiRequest(path, method = "GET", body = null) {
   };
   if (body) options.body = JSON.stringify(body);
 
-  const BASE_URL = "http://localhost:8000";
+  const BASE_URL = API_BASE;
   const response = await fetch(`${BASE_URL}${path}`, options);
 
   if (!response.ok) {

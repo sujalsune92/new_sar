@@ -1,0 +1,28 @@
+# Python cache and virtual env
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Git and editor artifacts
+.git/
+.gitignore
+.vscode/
+
+# Test/cache outputs
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Large local data that should not bloat image context
+vector_db/
+rag_pipeline/vector_db/
+
+# Env/secrets files
+.env
+.env.*
+!.env.example

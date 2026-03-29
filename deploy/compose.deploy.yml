@@ -1,0 +1,10 @@
+# This overlay replaces local build blocks with immutable image tags.
+# The CI pipeline sets IMAGE_TAG, BACKEND_IMAGE, FRONTEND_IMAGE at deploy time.
+services:
+  backend:
+    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    pull_policy: always
+
+  frontend:
+    image: ${FRONTEND_IMAGE}:${IMAGE_TAG}
+    pull_policy: always

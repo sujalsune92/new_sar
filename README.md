@@ -365,3 +365,18 @@ Coverage includes:
 - `data/aml_rules.yaml` is retained in the dataset folder and can be used as reference material.
 - Vector database snapshots may exist under both `rag_pipeline/vector_db/` and root `vector_db/`.
 - `streamlit` exists in `requirements.txt` but the shipped analyst UI is in `frontend/` (plain HTML/CSS/JS).
+
+## DevOps Enablement
+
+This repository now includes a full DevOps baseline:
+
+- Containerization: `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`
+- CI/CD: `.github/workflows/ci-cd.yml`
+- Deploy + rollback scripts: `deploy/deploy.sh`, `deploy/rollback.sh`
+- Monitoring stack: `monitoring/` (Prometheus, Grafana, Loki, Promtail)
+- Kubernetes option: `k8s/`
+
+See these docs for usage and operations:
+
+- `docs/DEVOPS.md`
+- `docs/DEVOPS_WORKFLOW.md`
